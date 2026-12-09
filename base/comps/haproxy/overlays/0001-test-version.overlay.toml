@@ -1,0 +1,15 @@
+[metadata]
+category = "azl-temp-workaround"
+upstream-status = "inapplicable"
+
+[[overlays]]
+description = "Select the version for the disposable test baseline"
+type = "spec-update-tag"
+tag = "Version"
+value = "2.6.37"
+
+[[overlays]]
+description = "Remove superseded archive checksum"
+type = "file-search-replace"
+file = "sources"
+regex = '(?m)^SHA512 \(haproxy-.*(?:\r?\n|$)'
