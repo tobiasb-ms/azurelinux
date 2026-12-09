@@ -18,7 +18,7 @@
 Name:           ansible-core
 Version: 2.20.12
 %global uversion %{version_no_tilde %{quote:%nil}}
-Release: 6%{?dist}
+Release: 7%{?dist}
 Summary:        A radically simple IT automation system
 
 # The main license is GPLv3+. Many of the files in lib/ansible/module_utils
@@ -31,11 +31,6 @@ URL:            https://ansible.com
 Source0:        https://github.com/ansible/ansible/archive/v%{uversion}/%{name}-%{uversion}.tar.gz
 Source1:        https://github.com/ansible/ansible-documentation/archive/v%{uversion}/ansible-documentation-%{uversion}.tar.gz
 
-# Do not require wheel for building.
-# https://github.com/ansible/ansible/pull/85533 merged upstream.
-# The needlessly required wheel version was pinned, so get rid of it rather than unpinning.
-# Also, wheel is unwanted in ELN: https://github.com/fedora-eln/eln/issues/284
-Patch:          nowheel.patch
 # ansible-core 2.20 does not support Python 3.15 and upstream does not plan to do so until 2.22
 # This is a downstream-only patch to make it possible to build 2.20 with Python 3.15
 Patch:          allow-python3.15-build.patch
@@ -109,6 +104,7 @@ This package installs extensive documentation for ansible-core
 # Drop setuptools constraints
 # (rawhide might have newer setuptools, older releases might have older)
 %pyproject_patch_dependency setuptools:drop_constraints
+%pyproject_patch_dependency wheel:ignore
 
 sed -i -s 's|/usr/bin/env python|%{python3}|' \
     bin/ansible-test \
