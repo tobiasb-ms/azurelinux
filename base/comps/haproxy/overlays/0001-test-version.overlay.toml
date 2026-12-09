@@ -3,10 +3,10 @@ category = "azl-temp-workaround"
 upstream-status = "inapplicable"
 
 [[overlays]]
-description = "Select the version for the disposable test baseline"
+description = "Select the version for the disposable reviewer test"
 type = "spec-update-tag"
 tag = "Version"
-value = "2.6.37"
+value = "3.5.0"
 
 [[overlays]]
 description = "Remove superseded archive checksum"
@@ -20,3 +20,15 @@ type = "spec-search-replace"
 section = "%build"
 regex = '^  CFLAGS="%\{build_cflags\}" \\$'
 replacement = '  CFLAGS="%{build_cflags} -fwrapv" \'
+
+[[overlays]]
+description = "Omit the Lua compatibility patch already present in this upstream version"
+type = "spec-remove-tag"
+tag = "Patch0"
+
+[[overlays]]
+description = "Package the renamed upstream README"
+type = "spec-search-replace"
+section = "%files"
+regex = '^%doc CHANGELOG README doc/\* examples/$'
+replacement = '%doc CHANGELOG README.md doc/* examples/'

@@ -1,0 +1,14 @@
+[components.ansible-core]
+spec = { type = "upstream", upstream-distro = { name = "fedora", version = "44" }, upstream-commit = "2eec5f25668bb5089b8d42a7850eeb34194ed5ca" }
+
+[[components.ansible-core.source-files]]
+filename = "ansible-core-2.20.12.tar.gz"
+hash = "bf7d13400bee7dbe1c2f4352e7536f9a9bb33970404abd041834ebb61837eb1a"
+hash-type = "SHA256"
+origin = { type = "download", uri = "https://github.com/ansible/ansible/archive/v2.20.12/ansible-core-2.20.12.tar.gz" }
+
+[[components.ansible-core.source-files]]
+filename = "ansible-documentation-2.20.12.tar.gz"
+hash = "6438a13e9969521cb5434ebacca8bc62d927312a258b3a63bf39291fe761c28d"
+hash-type = "SHA256"
+origin = { type = "download", uri = "https://github.com/ansible/ansible-documentation/archive/v2.20.12/ansible-documentation-2.20.12.tar.gz" }
