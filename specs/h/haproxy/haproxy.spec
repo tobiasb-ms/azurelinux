@@ -6,7 +6,7 @@
 Summary:        Reliable, high-performance TCP/HTTP load-balancing reverse proxy
 Name:           haproxy
 Version: 2.6.37
-Release: 7%{?dist}
+Release: 8%{?dist}
 License:        GPL-2.0-or-later AND LGPL-2.1-or-later
 URL:            https://www.haproxy.org/
 Source0:        https://www.haproxy.org/download/%(b=%{version}; echo ${b%.*})/src/%{name}-%{version}.tar.gz
@@ -56,7 +56,7 @@ availability environments. Indeed, it can:
   USE_LUA=1 \
   USE_PROMEX=1 \
   CC=%{__cc} \
-  CFLAGS="%{build_cflags}" \
+  CFLAGS="%{build_cflags} -fwrapv" \
   LDFLAGS="%{build_ldflags}" \
   OPT_CFLAGS="" ARCH_FLAGS="" \
   DEFINE=-DMAX_SESS_STKCTR=12 \
