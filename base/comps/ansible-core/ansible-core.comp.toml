@@ -1,5 +1,5 @@
 [components.ansible-core]
-spec = { type = "upstream", upstream-distro = { name = "fedora", version = "44" }, upstream-commit = "2eec5f25668bb5089b8d42a7850eeb34194ed5ca" }
+spec = { type = "upstream", upstream-distro = { name = "fedora", version = "44" }, upstream-commit = "93300137a89e96e3884271dd65dc236cc6781e58" }
 
 [[components.ansible-core.source-files]]
 filename = "ansible-core-2.20.12.tar.gz"
