@@ -13,3 +13,10 @@ description = "Remove superseded archive checksum"
 type = "file-search-replace"
 file = "sources"
 regex = '(?m)^SHA512 \(haproxy-.*(?:\r?\n|$)'
+
+[[overlays]]
+description = "Preserve the older upstream branch's required integer-overflow semantics"
+type = "spec-search-replace"
+section = "%build"
+regex = '^  CFLAGS="%\{build_cflags\}" \\$'
+replacement = '  CFLAGS="%{build_cflags} -fwrapv" \'
