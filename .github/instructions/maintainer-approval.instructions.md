@@ -13,11 +13,11 @@ excludeAgent: "cloud-agent"
   because it triggers a checkpoint. The frozen components checkpoint is an
   exception: it requires recommending rejection and closure of the PR for
   the affected component's listed freeze reason.
-- Start each finding's title and opening sentence with "Maintainer approval
-  required:" followed by the affected component or group and the change.
+- Start each finding's title with "Maintainer approval required:" followed by
+  the affected component or group and the change.
   Do not shorten this to "Approve ..."; identify the maintainer as the required
-  approver. Keep the prefix in the comment body even if GitHub generates a
-  different display heading.
+  approver. In the body, state the approval request once without repeating the
+  title or its prefix, unless a checkpoint explicitly requires that opening.
 - State that maintainer sign-off is required before merging and provide the
   evidence specified by the checkpoint.
 - Assign each review comment the severity level specified by its checkpoint.
@@ -214,30 +214,50 @@ Assign approval-only review comments a **severity level of Medium**.
 ### Finding
 
 Report an inline review comment on the changed line responsible for the
-addition or version update. Identify the component and the reason in the
-title: upstream EOL, EOL within six months, an earlier EOL than the old
-version, or an LTS-to-non-LTS move.
+addition or version update. Identify the component and concrete support
+consequence in the title: already upstream EOL, EOL within six months,
+support ending sooner, or loss of LTS. Open with one short sentence explaining
+that consequence, not the review process. Do not say "triggers three lifecycle
+checkpoints" or repeat the title and approval prefix in the opening sentence.
 
 Every lifecycle warning for an update must include a before/after comparison,
 **even if only the proposed version's EOL or six-month proximity triggers it**:
 
-- **Current:** version, matched product/cycle, upstream EOL date and explicit
-  `isLts` value when verified.
-- **Proposed:** version, matched product/cycle, upstream EOL date and explicit
-  `isLts` value when verified.
-- The UTC review date, every verified triggering reason, and clickable source
-  links for both cycles. Include the inclusive cutoff for a six-month finding.
+- Use a compact table with **Current** and **Proposed** columns and rows for
+  **Version / cycle**, **Upstream EOL**, and **LTS**. Identify the matched
+  upstream product if it differs from the component name.
+- Show EOL dates as `YYYY-MM-DD` and explicit verified LTS values as **Yes** or
+  **No**, rather than exposing API field names or boolean dumps in the comment.
+- Include every verified triggering reason. After the comparison, request
+  approval once: "A maintainer must explicitly approve [the verified support
+  consequences] before merging." Name the consequences rather than asking for
+  generic sign-off.
+- Keep clickable lifecycle sources for both cycles and the UTC review date
+  in a short final line. Include the inclusive cutoff for a six-month finding.
 
 If either EOL date or LTS status is unavailable, explicitly say "date unknown"
-or "LTS status unknown" and explain the lookup limitation; do not omit the
-current version or invent its date. For a new component, state that the current
-version is not applicable rather than inventing a comparison.
+or "LTS status unknown" in the relevant table cell and briefly explain the
+lookup limitation; do not omit the current version or invent its date. For a
+new component, state that the current version is not applicable rather than
+inventing a comparison.
 
 Combine **all verified lifecycle reasons** for the same component into one
 finding. For example, an EOL-within-six-months finding must also name shorter
 runway and LTS loss when those conditions are true; merely mentioning the
 proposed EOL does not cover them. Keep lifecycle approval distinct from
 major/minor approval, which never substitutes for a lifecycle finding.
+
+In the review summary, state once that these are upstream support-planning
+checks, not a vulnerability assessment or a change to Azure Linux's own support
+commitments. Do not repeat this general caveat in every inline comment.
+
+Also include a **Lifecycle data incomplete** summary entry for each component
+with an unverified check. Name the affected versions/cycles, the unavailable
+facts, and the checks that could not be completed. This includes cycles with
+null EOL dates even when no lifecycle approval finding is justified; do not
+silently omit them or claim they are supported. Keep retrieval-probe diagnostics
+separate from these maintainer-facing findings; test instrumentation is not
+part of the permanent comment format.
 
 Before submitting the review, reconcile the full eligible-component list with
 all four checks: every component with a true condition has an inline lifecycle
