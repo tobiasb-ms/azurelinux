@@ -13,6 +13,11 @@ from typing import TYPE_CHECKING
 from unittest.mock import Mock
 
 import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from scapy.layers.tls.extensions import TLS_Ext_SignatureAlgorithms
+from scapy.layers.tls.handshake import TLS13ServerHello, TLSCertificateVerify, TLSClientHello, TLSServerKeyExchange
+from scapy.layers.tls.keyexchange import ServerECDHNamedCurveParams, _TLSSignature
 
 if TYPE_CHECKING:
     from types import ModuleType
@@ -35,6 +40,43 @@ def tls_modules(pytestconfig: pytest.Config) -> tuple[ModuleType, ModuleType]:
         spec.loader.exec_module(module)
         modules.append(module)
     return modules[0], modules[1]
+
+
+def test_case_matrix_can_be_expanded_repeatedly(tls_modules: tuple[ModuleType, ModuleType]) -> None:
+    """Collection and helper checks must each receive the same reusable matrix."""
+    _, cases = tls_modules
+    first = cases._cases()
+    assert first
+    assert cases._cases() == first
+
+
+@pytest.mark.parametrize("tls12", [False, True])
+def test_negotiated_algorithms_are_sanitized(tls_modules: tuple[ModuleType, ModuleType], *, tls12: bool) -> None:
+    """Decode negotiated identifiers, never signature bytes or raw diagnostics."""
+    probe, _ = tls_modules
+    sentinel = b"NONSECRET_SIGNATURE_SENTINEL"
+    cipher = 0xC030 if tls12 else 0x1302
+    scheme = 0x0805
+    signature = _TLSSignature(sig_alg=scheme, sig_val=sentinel)
+    point = ec.generate_private_key(ec.SECP384R1()).public_key().public_bytes(
+        serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint,
+    )
+    messages = [
+        ("ClientHello", TLSClientHello(ciphers=[0x1301, cipher],
+                                      ext=[TLS_Ext_SignatureAlgorithms(sig_algs=[0x0804, 0x0805])])),
+        ("ServerHello", TLS13ServerHello(cipher=cipher, extlen=0)),
+        ("ServerKeyExchange", TLSServerKeyExchange(
+            params=ServerECDHNamedCurveParams(named_curve=24, point=point), sig=signature,
+        )) if tls12 else ("CertificateVerify", TLSCertificateVerify(sig=signature)),
+    ]
+    output = "".join(f"<<< TLS 1.2, Handshake, {name}\n    {bytes(message).hex(' ')}\n"
+                     for name, message in messages)
+    result = probe._observations(output, 0)
+    assert result["selected_cipher"] == cipher
+    assert result["selected_signature"] == scheme
+    assert result["offered_ciphers"] == [0x1301, cipher]
+    assert result["offered_signatures"] == [0x0804, 0x0805]
+    assert sentinel.decode() not in json.dumps(result)
 
 
 @pytest.mark.parametrize(("output", "server_output", "returncode", "expected"), [
@@ -134,7 +176,15 @@ def test_probe_crash_does_not_echo_stderr(tls_modules: tuple[ModuleType, ModuleT
     """The outer pytest assertion must not forward arbitrary process output."""
     _, cases = tls_modules
     sentinel = "NONSECRET_SENTINEL_SHOULD_NOT_APPEAR"
-    execute = Mock(side_effect=[Mock(exit_code=0), Mock(exit_code=1, output=sentinel)])
+    execute = Mock(side_effect=[Mock(exit_code=0), Mock(exit_code=0), Mock(exit_code=1, output=sentinel)])
     with pytest.raises(AssertionError, match="exit status 1") as caught:
         cases.test_tls_case(cases._cases()[0], execute, Mock())
     assert sentinel not in str(caught.value)
+
+
+def test_policy_check_failure_stops_before_probe(tls_modules: tuple[ModuleType, ModuleType]) -> None:
+    """A successful selection cannot mask a failed installed-policy preflight."""
+    _, cases = tls_modules
+    execute = Mock(side_effect=[Mock(exit_code=0), Mock(exit_code=1, output="policy mismatch")])
+    with pytest.raises(AssertionError, match="Installed policy check failed: policy mismatch"):
+        cases.test_tls_case(cases._cases()[0], execute, Mock())

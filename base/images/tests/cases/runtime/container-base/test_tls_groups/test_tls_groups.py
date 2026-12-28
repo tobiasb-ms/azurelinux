@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Table-driven TLS contract for the shipping AZL4 DEFAULT and FIPS policies.
+"""Table-driven TLS contract for stock and opt-in AZL4 OpenSSL policies.
 
 Update POLICIES and SCENARIOS when product defaults intentionally change. The
 runner inherits installed configuration; it never adds a ServerPreference flag.
@@ -122,6 +122,14 @@ GROUPS = {
     "ffdhe6144": Group.FFDHE6144,
     "ffdhe8192": Group.FFDHE8192,
 }
+AZURE_LINUX_1P_POLICIES = tuple(
+    Policy(f"{name}:AZURE-LINUX-1P", groups=(
+        "SecP384r1MLKEM1024", "X25519MLKEM768", "secp384r1", "MLKEM1024",
+        "secp521r1", "secp256r1", "X25519",
+    ), shares=(Group.P384_MLKEM1024, Group.X25519_MLKEM768, Group.P384),
+        default_group=Group.P384_MLKEM1024)
+    for name in ("DEFAULT", "FIPS")
+)
 POLICIES = (
     Policy("DEFAULT", groups=(
         "X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024",
@@ -133,6 +141,7 @@ POLICIES = (
         "secp256r1", "secp521r1", "secp384r1",
         "ffdhe2048", "ffdhe3072", "ffdhe4096", "ffdhe6144", "ffdhe8192",
     ), shares=(Group.P256_MLKEM768, Group.P256), default_group=Group.P256_MLKEM768),
+    *AZURE_LINUX_1P_POLICIES,
 )
 SCENARIOS = (
     Scenario("request-pq-share", ("--client-groups", "SecP384r1MLKEM1024:*X25519"), {
@@ -152,12 +161,8 @@ SCENARIOS = (
     Scenario("reuse-classical-share", ("--client-groups", "secp384r1:*secp256r1"), {
         "DEFAULT": (Outcome(group=Group.P256, shares=(Group.P256,)),),
         "FIPS": (Outcome(group=Group.P256, shares=(Group.P256,)),),
-    }),
-    Scenario("tls12-client-order", (
-        "--tls12", "--client-groups", "secp521r1:secp256r1:secp384r1:X25519",
-    ), {
-        "DEFAULT": (Outcome(group=Group.P521, shares=()),),
-        "FIPS": (Outcome(group=Group.P521, shares=()),),
+        "DEFAULT:AZURE-LINUX-1P": (Outcome(group=Group.P384, shares=(Group.P256,), retries=1),),
+        "FIPS:AZURE-LINUX-1P": (Outcome(group=Group.P384, shares=(Group.P256,), retries=1),),
     }),
     Scenario("no-common-group", ("--server-groups", "secp384r1", "--client-groups", "X25519"), {
         "DEFAULT": (Outcome(group=None, success=False, failure_kind="no-shared-group"),),
@@ -168,6 +173,12 @@ SCENARIOS = (
                             success=False, failure_kind="hostname-mismatch"),),
         "FIPS": (Outcome(group=Group.P256_MLKEM768, shares=(Group.P256_MLKEM768, Group.P256),
                          success=False, failure_kind="hostname-mismatch"),),
+        "DEFAULT:AZURE-LINUX-1P": (Outcome(group=Group.P384_MLKEM1024,
+                                        shares=(Group.P384_MLKEM1024, Group.X25519_MLKEM768, Group.P384),
+                                        success=False, failure_kind="hostname-mismatch"),),
+        "FIPS:AZURE-LINUX-1P": (Outcome(group=Group.P384_MLKEM1024,
+                                     shares=(Group.P384_MLKEM1024, Group.X25519_MLKEM768, Group.P384),
+                                     success=False, failure_kind="hostname-mismatch"),),
     }),
     Scenario("application-override", ("--server-groups", "X25519", "--client-groups", "X25519"), {
         "DEFAULT": (Outcome(group=Group.X25519, shares=(Group.X25519,)),),
@@ -179,10 +190,10 @@ SCENARIOS = (
 def _cases() -> list[Case]:
     """Expand each policy into the same set of pytest cases.
 
-    Per policy: one default pair, each GROUPS entry in both endpoint roles,
-    each SCENARIOS row, two certificate variants, two provider preferences
-    and one two-connection resumption case. With the current tables this is
-    42 cases per policy, 84 total. The default certificate is RSA.
+    Each stock policy has 41 cases. Each opt-in policy adds six adjacent
+    group-tier pairs and one reversed share order: 48 cases. This gives
+    82 stock cases and 96 opt-in cases. The default certificate is RSA.
+    ServerPreference and cipher/signature ordering are outside this contract.
 
     POLICIES supplies defaults and single-group acceptance expectations;
     SCENARIOS supplies explicit outcomes for more specialized peer inputs.
@@ -190,6 +201,8 @@ def _cases() -> list[Case]:
     """
     cases = []
     for policy in POLICIES:
+        opt_in = policy in AZURE_LINUX_1P_POLICIES
+        base = policy.name.split(":", 1)[0]
         advertised = tuple(GROUPS[name] for name in policy.groups)
         default = Outcome(group=policy.default_group, shares=policy.shares,
                           retries=policy.default_retries, advertised=advertised)
@@ -206,8 +219,22 @@ def _cases() -> list[Case]:
                                    failure_kind=None if allowed else "no-shared-group")
                 cases.append(Case(policy, f"{role}-single-{name}", (peer, name), (expected,)))
         cases.extend(
-            Case(policy, scenario.name, scenario.arguments, scenario.outcomes[policy.name]) for scenario in SCENARIOS
+            Case(policy, scenario.name, scenario.arguments,
+                 scenario.outcomes.get(policy.name, scenario.outcomes[base])) for scenario in SCENARIOS
         )
+        if opt_in:
+            for preferred, lower in zip(policy.groups, policy.groups[1:], strict=False):
+                expected = Outcome(group=GROUPS[preferred], shares=(GROUPS[lower],), retries=1)
+                cases.append(Case(
+                    policy, f"strict-order-{preferred}-over-{lower}",
+                    ("--client-groups", f"{preferred}:*{lower}"), (expected,),
+                ))
+            cases.append(Case(
+                policy, "reversed-top-three-shares",
+                ("--client-groups", "*secp384r1:*X25519MLKEM768:*SecP384r1MLKEM1024"),
+                (Outcome(group=Group.P384_MLKEM1024,
+                         shares=(Group.P384, Group.X25519_MLKEM768, Group.P384_MLKEM1024)),),
+            ))
         cases.extend(
             Case(policy, f"authentication-{certificate}", ("--certificate", certificate), (default,))
             for certificate in ("ecdsa", "mldsa")
@@ -247,6 +274,8 @@ def test_tls_case(case: Case, container_exec_shell: ExecShell, request: pytest.F
     """Verify one data row against installed system policy and real TLS peers."""
     policy = container_exec_shell(shlex.join(["update-crypto-policies", "--set", case.policy.name, "--no-reload"]))
     assert policy.exit_code == 0, f"Could not select test policy: {policy.output}"
+    checked = container_exec_shell("update-crypto-policies --check")
+    assert checked.exit_code == 0, f"Installed policy check failed: {checked.output}"
     result = container_exec_shell(shlex.join(["python3", "/opt/azl-tls-tests/tls_probe.py", *case.arguments]))
     assert result.exit_code == 0, f"TLS probe process failed with exit status {result.exit_code}"
     data = json.loads(result.stdout)

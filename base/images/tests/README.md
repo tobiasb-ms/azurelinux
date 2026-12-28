@@ -142,9 +142,14 @@ unit tests from image validation and native-tool preflight checks.
 
 ## Table-driven TLS policy tests
 
-`cases/runtime/container-base/test_tls_groups/` tests the **shipping** AZL4
-DEFAULT and FIPS behavior, not the pending group-policy or ServerPreference
-proposals. Expected behavior is explicit data in `test_tls_groups.py`:
+`cases/runtime/container-base/test_tls_groups/` has 82 **stock** AZL4
+DEFAULT/FIPS cases and 96 cases for DEFAULT:AZURE-LINUX-1P and
+FIPS:AZURE-LINUX-1P. The opt-in cases reuse the previous group-policy branch's
+probe and group scenarios. ServerPreference, conflicting TLS 1.2 group ordering,
+and cipher/signature ordering are outside the contract. Strict TLS 1.3
+group-tier ordering remains tested. Each case checks the
+installed policy with `update-crypto-policies --check` before probing.
+Expected behavior is explicit data in `test_tls_groups.py`:
 
 - `Group` names the IANA wire identifiers used in expectations.
 - `GROUPS` maps OpenSSL group names to those identifiers.
@@ -152,7 +157,14 @@ proposals. Expected behavior is explicit data in `test_tls_groups.py`:
   default negotiated group and default/resumption retry counts; it also drives
   single-group acceptance in both roles.
 - `SCENARIOS` specifies peer arguments and per-profile outcomes for retries,
-  share reuse, client ordering, TLS 1.2, negative controls and application overrides.
+  share reuse, negative controls and application overrides.
+- Adjacent group pairs and reversed initial shares check strict TLS 1.3 ranking.
+
+Use an image containing both candidate crypto-policies RPMs, or the existing
+`AZL_TEST_REPO_PATH` build-only repository mechanism, when validating the opt-in
+profiles. An image without the module fails policy selection rather than silently
+skipping candidate coverage. These are ordinary container-base pytest tests;
+no TMT, oqsprovider or Fedora TEST-PQ setup is involved.
 
 Once approved product defaults change, update those tables rather than rewriting
 the runner. Expectations are not learned from the image under test: intentional
